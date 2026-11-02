@@ -4,7 +4,8 @@ import numpy as np
 import mediapipe as mp
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
-from app.hand_position import HandPositionCalculator
+from app.filters import AngleSmoother
+from app.hand_position import ANGLE_NAMES, HandPositionCalculator
 
 class Camera:
     CONNECTIONS = [
@@ -19,6 +20,7 @@ class Camera:
         self.QImage = qimage_class
         self.cap = cap
         self.calculator = HandPositionCalculator()
+        self.smoother = AngleSmoother(len(ANGLE_NAMES))
         self.last_landmarks = None
         self.last_detection_at = 0.0
         self.hold_detection_seconds = 0.25
@@ -94,7 +96,7 @@ class Camera:
             cv2.line(frame, points[start], points[end], (16, 185, 129), 2)
 
         position = self.calculator.calculate_position(self.last_landmarks, width, height)
-        angles = self.calculator.pixels_to_angles(position, width, height)
+        angles = self.smoother(self.calculator.pixels_to_angles(position, width, height), now)
         return frame, {"position": position, "angles": angles}
 
     def close(self):

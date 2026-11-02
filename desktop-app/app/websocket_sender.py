@@ -28,8 +28,13 @@ class SessionWebSocketClient:
         if self._thread and self._thread.is_alive():
             self.set_source(source)
             return
-        self._code = code.strip()
-        self._token = None
+        code = code.strip()
+        if code != self._code:
+            # Nowy kod wymaga ponownego parowania; ten sam kod korzysta z zapamiętanego tokenu.
+            self._code = code
+            self._token = None
+            self.session_code = None
+        self.last_error = None
         if not self._code and source == "remote_camera":
             raise ValueError("Code is required for remote_camera source.")
         self._source = source
@@ -57,7 +62,6 @@ class SessionWebSocketClient:
         if not all(0.0 <= angle <= 180.0 for angle in values):
             raise ValueError(f"Angles must be in range [0.0, 180.0], got {values}")
         self._sequence += 1
-        print(f"Sending angles: {values}, sequence: {self._sequence}")
         self._put_latest(json.dumps({
             "type": "angles",
             "angles": values,

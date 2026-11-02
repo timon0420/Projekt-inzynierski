@@ -82,7 +82,7 @@ async def pair_session(request: Request) -> JSONResponse:
     try:
         _, token = request.app.state.manager.pair_session(payload.code, payload.role, time.time())
     except SessionError as e:
-        raise APIError(e.status, e)
+        raise APIError(e.status, e.message)
 
     return JSONResponse(content={
         "token": token,

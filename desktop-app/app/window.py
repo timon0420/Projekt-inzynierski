@@ -80,7 +80,16 @@ class Window(QWidget):
         self.code_input.setMaxLength(9)
         self._set_letter_spacing(self.code_input, 2)
         self.code_input.textEdited.connect(lambda text: self.code_input.setText(text.upper()))
-        layout.addWidget(self.code_input)
+        self.reset_token_button = QPushButton("Resetuj")
+        self.reset_token_button.setObjectName("secondary")
+        self.reset_token_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reset_token_button.setToolTip("Porzuca token i kod bieżącej sesji. Przy następnym uruchomieniu aplikacja sparuje się od nowa.")
+        self.reset_token_button.clicked.connect(self.reset_token)
+        code_row = QHBoxLayout()
+        code_row.setSpacing(8)
+        code_row.addWidget(self.code_input, 1)
+        code_row.addWidget(self.reset_token_button)
+        layout.addLayout(code_row)
         layout.addSpacing(6)
         code_hint = QLabel("Przy kamerze lokalnej możesz zostawić puste — powstanie nowa sesja.")
         code_hint.setObjectName("hint")
@@ -542,8 +551,18 @@ class Window(QWidget):
             "error" if error else "neutral",
         )
 
+    def reset_token(self):
+        if self.timer.isActive() or self.loading:
+            return
+        if self.session_client is not None:
+            self.session_client.stop()
+            self.session_client = None
+        self.code_input.clear()
+        self.set_status("Token sesji zresetowany. Wpisz nowy kod lub uruchom kamerę lokalną, aby utworzyć nową sesję.")
+
     def _set_controls_enabled(self, enabled):
         self.start_camera_button.setEnabled(enabled)
+        self.reset_token_button.setEnabled(enabled)
         # Pole kodu pozostaje tylko do odczytu, aby można było skopiować kod sesji.
         self.code_input.setReadOnly(not enabled)
         self._repolish(self.code_input)
@@ -557,9 +576,10 @@ class Window(QWidget):
         if self.cap is not None:
             self.cap.release()
             self.cap = None
+        # Klient (a z nim token sesji) zostaje zachowany - serwer nie pozwala sparować tej samej roli ponownie.
+        # Token porzuca dopiero przycisk "Resetuj".
         if stop_client and self.session_client is not None:
             self.session_client.stop()
-            self.session_client = None
 
     def closeEvent(self, event):
         self._release_resources(stop_client=True)
