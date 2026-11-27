@@ -138,20 +138,29 @@ class HandPositionCalculator:
 
         # Rozmiar dłoni w 3D słabo zależy od jej obrotu, a rośnie, gdy dłoń zbliża się do kamery (oś z).
         palm_size = self._palm_size(points)
+        # Wartości względne (0-1), niezależne od rozdzielczości obrazu.
         height, hand_size = y / frame_height, palm_size / frame_width
+        # Wartości z pozycji startowej - ruch dłoni mierzony jest względem nich.
         ref_height, ref_size, ref_roll, ref_normal = self._relative_to_reference(
             height, hand_size, roll, position.palm_normal)
+        # Dodatnie, gdy dłoń jest wyżej niż na starcie (oś y obrazu rośnie w dół).
         rise = ref_height - height
+        # Liczba podwojeń rozmiaru dłoni: dodatnia, gdy dłoń jest bliżej kamery niż na starcie.
         depth = math.log2(hand_size / ref_size) if ref_size > 1e-9 and hand_size > 1e-9 else 0.0
+        # Przesunięcie nadgarstka: ruch w górę kadru = do przodu, zbliżenie do kamery = w górę.
         shoulder, elbow, wrist = self._arm_angles(rise * self.REACH_PER_FRAME, depth * self.HEIGHT_PER_OCTAVE)
         values = {
+            # Obrót podstawy z położenia dłoni w poziomie kadru (bez odniesienia do pozycji startowej).
             "base": self._map_to_angle(x / frame_width, *self.ranges["base"]),
             "shoulder": shoulder,
             "elbow": elbow,
             "wrist": wrist,
+            # Przechył chwytaka ze zmiany przechyłu i obrotu dłoni względem pozycji startowej.
             "gripper_roll": self._gripper_roll_angle(self._gripper_roll(position, ref_roll, ref_normal)),
+            # Otwarcie chwytaka z rozwarcia palców (0 = pięść, 180 = otwarta dłoń).
             "grip": self._map_to_angle(self._openness(points, palm_size), *self.ranges["grip"]),
         }
+        # Kąty w kolejności oczekiwanej przez model w Unity.
         return [round(values[name], 2) for name in ANGLE_NAMES]
 
     def _arm_angles(self, reach_offset: float, height_offset: float) -> tuple[float, float, float]:
